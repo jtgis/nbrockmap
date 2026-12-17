@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>nbrockmap</title>
+    <meta name="description" content="Bedrock geology, mineral occurrences, exploration drillholes and mineral claims across New Brunswick, for rockhounds and prospectors.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+    <!-- Full-screen map -->
+    <div id="map"></div>
+
+    <!-- Logo / brand -->
+    <div class="map-logo">
+        <svg class="logo-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/><path d="m10 3-2 6 4 12 4-12-2-6"/></svg>
+        <span>nbrockmap</span>
+    </div>
+
+    <!-- Left controls -->
+    <div class="left-controls">
+        <button id="btn-reset" class="ctrl-btn" title="Reset view" aria-label="Reset view">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9"/><polyline points="3 3 3 9 9 9"/></svg>
+        </button>
+        <button id="btn-zoom-in" class="ctrl-btn" title="Zoom in" aria-label="Zoom in">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button id="btn-zoom-out" class="ctrl-btn" title="Zoom out" aria-label="Zoom out">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button id="btn-layers" class="ctrl-btn" title="Toggle layers panel" aria-label="Toggle layers panel">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </button>
+        <button id="btn-locate" class="ctrl-btn" title="My location" aria-label="My location">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4m10-10h-4M2 12h4"/></svg>
+        </button>
+    </div>
+
+    <!-- Search (top right) -->
+    <div class="search-box" role="search">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="search-input" type="search" placeholder="Search occurrence, claim no. or town" autocomplete="off" aria-label="Search by occurrence name, claim number or town" aria-controls="search-results">
+        <button id="search-clear" class="search-clear" aria-label="Clear search" hidden>&times;</button>
+        <ul id="search-results" class="search-results hidden" role="listbox"></ul>
+    </div>
+
+    <!-- Layers panel -->
+    <div id="layers-panel" class="layers-panel hidden">
+        <div class="legend-header">
+            <span class="legend-title">LAYERS</span>
+            <button id="layers-close" class="legend-close-btn" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="legend-section-header" id="toggle-basemap">
+            <span>BASEMAP</span>
+            <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="legend-section overlay-section" id="basemap-section">
+            <label class="overlay-opt"><input type="radio" name="basemap" value="street"> Street Map</label>
+            <label class="overlay-opt"><input type="radio" name="basemap" value="imagery" checked> Imagery</label>
+        </div>
+
+        <div class="legend-section-header" id="toggle-geology">
+            <span>GEOLOGY</span>
+            <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="legend-section overlay-section" id="geology-section">
+            <label class="overlay-opt"><input type="checkbox" data-layer="geology" checked><span class="swatch swatch-geo"></span> Bedrock geology</label>
+            <label class="overlay-opt opacity-opt">Opacity <input id="geology-opacity" type="range" min="10" max="100" value="60" aria-label="Bedrock geology opacity"></label>
+            <label class="overlay-opt"><input type="checkbox" data-layer="faults" checked><span class="swatch" style="background:#0f172a"></span> Faults</label>
+            <label class="overlay-opt"><input type="checkbox" data-layer="contacts"><span class="swatch" style="background:#64748b"></span> Unit contacts <span class="opt-note">zoom 10+</span></label>
+            <label class="overlay-opt"><input type="checkbox" data-layer="hillshade"> LiDAR hillshade</label>
+        </div>
+
+        <div class="legend-section-header" id="toggle-minerals">
+            <span>MINERALS &amp; CLAIMS</span>
+            <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="legend-section overlay-section" id="minerals-section">
+            <label class="overlay-opt"><input type="checkbox" data-layer="occurrences" checked><span class="swatch" style="background:#facc15;border-radius:50%"></span> Mineral occurrences</label>
+            <label class="overlay-opt select-opt" for="commodity-filter">Show
+                <select id="commodity-filter" aria-label="Filter mineral occurrences by commodity"></select>
+            </label>
+            <ul id="occ-legend" class="occ-legend"></ul>
+            <label class="overlay-opt"><input type="checkbox" data-layer="claims" checked><span class="swatch" style="background:#ded0f7;outline:1px solid #6e6e6e"></span> Mineral claims</label>
+            <label class="overlay-opt"><input type="checkbox" data-layer="drillholes"><span class="swatch" style="background:#334155;border-radius:50%"></span> Exploration drillholes <span class="opt-note">zoom 10+</span></label>
+        </div>
+
+        <div class="legend-section-header" id="toggle-other">
+            <span>PROPERTY</span>
+            <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="legend-section overlay-section" id="other-section">
+            <label class="overlay-opt"><input type="checkbox" data-layer="parcels"> Property parcels (PAN) <span class="opt-note">zoom 12+</span></label>
+        </div>
+    </div>
+
+    <!-- What's here panel -->
+    <aside id="report-panel" class="report-panel hidden" aria-hidden="true" aria-labelledby="report-title">
+        <div class="sp-drag-handle"></div>
+        <div class="report-header">
+            <div>
+                <h2 id="report-title">&mdash;</h2>
+                <p id="report-subtitle" class="report-subtitle" hidden></p>
+            </div>
+            <button id="report-close" class="sp-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="report-body" class="report-body"></div>
+        <div class="report-footer">
+            <button id="report-share" class="report-btn" disabled>Share this spot</button>
+        </div>
+    </aside>
+
+    <!-- Bottom pill bar -->
+    <div class="bottom-bar">
+        <div class="bb-hint" id="bb-hint">Tap the map to see what’s here</div>
+        <div class="bb-divider"></div>
+        <div class="bb-buttons">
+            <button class="bb-btn" id="bb-filter" aria-label="Filter by commodity">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></svg>
+                <span>filter</span>
+            </button>
+            <button class="bb-btn" id="bb-locate" aria-label="What's here where I am">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <span>here</span>
+            </button>
+            <button class="bb-btn" id="bb-clear" aria-label="Clear selection">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                <span>clear</span>
+            </button>
+            <button class="bb-btn" id="bb-help" aria-label="Help">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>help</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Splash / disclaimer -->
+    <div id="splash-screen" class="splash-overlay" role="dialog" aria-modal="true" aria-labelledby="splash-title">
+        <div class="splash-card">
+            <div class="splash-icon">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/><path d="m10 3-2 6 4 12 4-12-2-6"/></svg>
+            </div>
+            <h1 class="splash-title" id="splash-title">nbrockmap</h1>
+            <p class="splash-subtitle">Bedrock, minerals and claims across New Brunswick</p>
+
+            <div class="splash-notice">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <p>This is an <strong>unofficial</strong> community project. <strong>Mineral claims are active tenure</strong>: collecting on claimed ground needs the claim holder’s permission, and private land needs the landowner’s too.</p>
+            </div>
+
+            <p class="splash-link-label">Continue to this <strong>unofficial</strong> community site:</p>
+            <button id="splash-enter" class="splash-enter-btn splash-enter-blue">Enter nbrockmap</button>
+
+            <div class="splash-thanks">
+                <p>Made possible by open data from:</p>
+                <div class="splash-providers">
+                    <span><strong>New Brunswick Geological Surveys</strong><br>Bedrock geology, mineral occurrences, drillholes &amp; mineral claims</span>
+                    <span><strong>GeoNB</strong><br>LiDAR hillshade and property parcels</span>
+                </div>
+            </div>
+
+            <p class="splash-link-label">Or visit the <strong>official</strong> government site:</p>
+            <a class="splash-official-btn splash-official-neutral" href="https://geonb.snb.ca/" target="_blank" rel="noopener">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                Official GeoNB
+            </a>
+        </div>
+    </div>
+
+    <!-- Help modal -->
+    <div id="help-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="help-title">About</h3>
+                <button class="modal-close" data-close="help-modal" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>The rock under any spot in New Brunswick, the province's recorded mineral occurrences and exploration drillholes, and the mineral claims that are active today. This is an <strong>unofficial</strong> community project.</p>
+
+                <h4>How to Use</h4>
+                <ul>
+                    <li>Tap anywhere to see the bedrock unit, any mineral claim on that spot, and nearby occurrences</li>
+                    <li>Tap a coloured dot for a mineral occurrence; the colour shows its main commodity</li>
+                    <li><strong>filter</strong> shows only occurrences of one commodity, such as gold or copper</li>
+                    <li><strong>here</strong> looks up the spot you are standing on</li>
+                    <li>Search by occurrence name, occurrence or claim number, or town</li>
+                    <li>The <strong>Layers</strong> button (left) turns on drillholes, unit contacts, hillshade and property lines</li>
+                    <li><strong>Share this spot</strong> copies a link that opens the same look-up</li>
+                </ul>
+
+                <h4>Collecting and claims</h4>
+                <ul>
+                    <li><strong>Mineral claims are active tenure.</strong> The holder has the right to explore for minerals on that ground. Don't collect or dig on a claim without the holder's permission.</li>
+                    <li>Most minerals in New Brunswick belong to the Crown, separate from the land. Private land needs the landowner's permission too, and parks and protected areas are off-limits.</li>
+                    <li>Claims change every day. Check <a href="https://nbeclaims.gnb.ca/nbeclaims/" target="_blank" rel="noopener">NB e-CLAIMS</a> before you go, and read the province's <a href="https://www.gnb.ca/en/topic/environment-resources/energy-mineral/mineral-ownership-access-use.html" target="_blank" rel="noopener">rules on mineral rights and access</a>.</li>
+                </ul>
+
+                <h4>Data Sources</h4>
+                <ul>
+                    <li><a href="https://www.gnb.ca/en/campaign/geonb/data-catalogue.html" target="_blank" rel="noopener">GeoNB data catalogue</a> / GNB Natural Resources and Energy Development (New Brunswick Geological Surveys): bedrock geology, mineral occurrences, exploration drillholes and mineral claims</li>
+                    <li><a href="https://geonb.snb.ca/" target="_blank" rel="noopener">GeoNB LiDAR</a>: hillshade</li>
+                    <li><a href="https://geonb.snb.ca/" target="_blank" rel="noopener">GeoNB</a> / Service New Brunswick: property parcels (PAN)</li>
+                    <li><a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a>: imagery basemap &amp; ArcGIS services</li>
+                    <li><a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a>: street map tiles</li>
+                </ul>
+
+                <p class="help-disclaimer">The bedrock map is a provincial compilation at a regional scale, so unit boundaries can be off by hundreds of metres. An occurrence on the map doesn't mean there is anything left to find, or that it is safe or legal to visit. Old workings, shafts and pits can be dangerous.</p>
+
+                <p class="help-more">Part of <a href="https://nbapps.ca" target="_blank" rel="noopener">nbapps.ca</a>, a set of free New Brunswick maps. Source code on <a href="https://github.com/jtgis/nbrockmap" target="_blank" rel="noopener">GitHub</a>.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast toast-hidden" role="alert"></div>
+
+    <!-- Libraries -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"
+            integrity="sha384-twf8YFpk0FSzm0AmW2GRJjjnqIuQ2y86vZXh2roYI8O+kFbEBjSUDUT6U72w8shL" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js" crossorigin=""></script>
+    <!-- App -->
+    <script src="js/config.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/identify.js"></script>
+    <script src="js/search.js"></script>
+    <script src="js/report.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
